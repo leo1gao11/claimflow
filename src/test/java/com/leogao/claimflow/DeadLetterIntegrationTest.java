@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -87,7 +88,8 @@ class DeadLetterIntegrationTest {
         assertThat(letters.get(0).getErrorMessage()).contains("database unavailable");
 
         // The outage is over: replay the dead letter.
-        when(feeSchedule.maxAllowed(anyString())).thenReturn(Optional.of(new BigDecimal("110.00")));
+        // doReturn, not when(...): calling the mock inside when() would run the throwing answer.
+        doReturn(Optional.of(new BigDecimal("110.00"))).when(feeSchedule).maxAllowed(anyString());
         mvc.perform(post("/api/admin/dead-letters/{id}/replay", letters.get(0).getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.replayedAt").exists());
