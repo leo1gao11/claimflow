@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: claimflow
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/claimflow}
+    username: ${DB_USER:claimflow}
+    password: ${DB_PASSWORD:claimflow}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cache:
+    type: redis
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        # Fail fast instead of blocking an HTTP request for 60s when the broker is down;
+        # the sweeper re-publishes anything that could not be sent.
+        max.block.ms: 5000
+    consumer:
+      group-id: claimflow-processor
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      # Commit the offset only after each record has been fully handled
+      # (processed, or published to the dead-letter topic).
+      ack-mode: record
+
+claimflow:
+  kafka:
+    topic: claimflow.claims
+    dlt-topic: claimflow.claims.DLT
+    partitions: 3
+    retry:
+      max-retries: 3
+      initial-interval: 500ms
+      multiplier: 2.0
+      max-interval: 5s
+  sweeper:
+    enabled: true
+    interval: 30s
+    stale-after: 2m
+    max-publish-attempts: 5
+    batch-size: 100
+  adjudication:
+    coinsurance-rate: 0.20
+    timely-filing-days: 365
+  cache:
+    analytics-ttl: 5m
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
